@@ -1,5 +1,7 @@
 # 🔍 Critical Analysis & Limitations of RecLM-RAG
 
+> **Note:** this is a design discussion. Its latency, quality and cost figures are estimates or unsourced values, and the example outputs are illustrative. The metrics in section 6 differ from the published paper and no script in this repository reproduces them. For reported results, use the [README](../README.md#results).
+
 ## Executive Summary
 
 RecLM-RAG represents a state-of-the-art approach to recommendation systems by combining dense retrieval with LLM-powered re-ranking. However, like any system, it has inherent limitations and trade-offs that must be understood for production deployment. This document provides an honest assessment of the system's current limitations and proposes concrete optimization strategies.

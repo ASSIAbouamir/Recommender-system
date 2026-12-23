@@ -98,6 +98,11 @@ def format_user_history(history_df: pd.DataFrame) -> str:
     return "\n".join(items[:10])  # Show top 10
 
 
+def contains_word(text: str, words: list[str]) -> bool:
+    """True when one of the words starts a word of the text ("eco" matches "eco-friendly", not "second")."""
+    return any(re.search(rf"(?<!\w){re.escape(word)}", text) for word in words)
+
+
 def extract_sustainability_keywords(text: str) -> list[str]:
     """Extract sustainability-related keywords"""
     keywords = [
@@ -119,7 +124,7 @@ def extract_sustainability_keywords(text: str) -> list[str]:
     found = []
     text_lower = text.lower()
     for keyword in keywords:
-        if keyword in text_lower:
+        if contains_word(text_lower, [keyword]):
             found.append(keyword)
 
     return found
@@ -212,54 +217,52 @@ Mots-clés détectés : {keywords_text}
     reasons = []
 
     # Material certifications (high weight)
-    if any(cert in full_text for cert in ["gots", "oeko-tex", "bluesign", "cradle to cradle"]):
+    if contains_word(full_text, ["gots", "oeko-tex", "bluesign", "cradle to cradle"]):
         score += 2.0
         reasons.append("certification matériaux")
 
     # Recycled materials
-    if any(word in full_text for word in ["recycled", "recyclé", "upcycled", "récupéré"]):
+    if contains_word(full_text, ["recycled", "recyclé", "upcycled", "récupéré"]):
         score += 1.5
         reasons.append("matériaux recyclés")
 
     # Bio-based materials
-    if any(word in full_text for word in ["bio", "organic", "biologique", "biosourcé", "cork", "liège"]):
+    if contains_word(full_text, ["bio", "organic", "biologique", "biosourcé", "cork", "liège"]):
         score += 1.0
         reasons.append("matériaux biosourcés")
 
     # Brand certifications
-    if any(
-        cert in full_text
-        for cert in ["b-corp", "b corp", "1% for the planet", "fair trade", "commerce équitable"]
+    if contains_word(
+        full_text, ["b-corp", "b corp", "1% for the planet", "fair trade", "commerce équitable"]
     ):
         score += 1.5
         reasons.append("marque certifiée éthique")
 
     # Repairability
-    if any(word in full_text for word in ["réparable", "repairable", "réparation", "garantie", "warranty"]):
+    if contains_word(full_text, ["réparable", "repairable", "réparation", "garantie", "warranty"]):
         score += 0.5
         reasons.append("réparable")
 
     # Local/EU production
-    if any(
-        word in full_text
-        for word in ["made in france", "fabriqué en france", "made in europe", "fabriqué en europe", "local"]
+    if contains_word(
+        full_text, ["made in france", "fabriqué en france", "made in europe", "fabriqué en europe", "local"]
     ):
         score += 0.5
         reasons.append("production locale")
 
     # Vegan/animal-free
-    if any(word in full_text for word in ["vegan", "végan", "cruelty-free", "sans cruauté"]):
+    if contains_word(full_text, ["vegan", "végan", "cruelty-free", "sans cruauté"]):
         score += 0.5
         reasons.append("végan")
 
     # Durability keywords
-    if any(word in full_text for word in ["durable", "durability", "long-lasting", "résistant", "robust"]):
+    if contains_word(full_text, ["durable", "durability", "long-lasting", "résistant", "robust"]):
         score += 0.5
         reasons.append("durable")
 
     # Negative indicators (greenwashing)
-    if any(word in full_text for word in ["green", "eco", "éco"]) and not any(
-        word in full_text for word in ["certified", "certifié", "recycled", "recyclé"]
+    if contains_word(full_text, ["green", "eco", "éco"]) and not contains_word(
+        full_text, ["certified", "certifié", "recycled", "recyclé"]
     ):
         score -= 0.5  # Possible greenwashing
 
@@ -475,6 +478,7 @@ def create_rag_prompt(
     query: str | None = None,
     sustainability_mode: bool = False,
     search_criteria: list[str] | None = None,
+    k: int = 10,
 ) -> str:
     """
     Create RAG prompt for LLM
@@ -484,6 +488,8 @@ def create_rag_prompt(
         candidate_products: List of dicts with product info (top 100 from retrieval)
         query: Optional natural language query
         sustainability_mode: Whether to prioritize sustainable products
+        search_criteria: Optional list of implicit user requirements
+        k: Number of products to select
 
     Returns:
         Formatted prompt string
@@ -528,7 +534,7 @@ Candidate Products (retrieved from similarity search):
 
 Your task:
 1. Analyze the user's purchase history and preferences
-2. From the candidate products above, select the TOP 10 most relevant products
+2. From the candidate products above, select the TOP {k} most relevant products
 3. Re-rank them in order of relevance (1 = most relevant)
 4. For each product, provide a natural, convincing explanation (2-3 sentences) explaining why you recommend it
 
@@ -808,7 +814,9 @@ Réponds UNIQUEMENT en JSON valide, rien d'autre :
                 "user_id": f"synthetic_{len(profiles) + 1:03d}",
                 "persona": base_template["persona"].replace("29 ans", f"{np.random.randint(20, 55)} ans"),
                 "past_purchases": np.random.choice(
-                    base_template["purchases"], size=np.random.randint(5, 10), replace=False
+                    base_template["purchases"],
+                    size=min(len(base_template["purchases"]), np.random.randint(5, 10)),
+                    replace=False,
                 ).tolist(),
                 "natural_queries": base_template["queries"],
             }

@@ -25,7 +25,7 @@ INDEX_PATH=index/faiss_index
 # Model settings
 EMBEDDING_MODEL=BAAI/bge-large-en-v1.5
 LLM_PROVIDER=groq
-LLM_MODEL=llama-3.1-70b-versatile
+LLM_MODEL=openai/gpt-oss-20b
 """
     with open(".env", "w") as f:
         f.write(env_content)

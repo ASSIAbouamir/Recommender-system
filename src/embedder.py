@@ -3,13 +3,11 @@ Embedding generation using state-of-the-art models
 Supports: BGE-large-en-v1.5, Contriever-MS-MARCO
 """
 
-import pickle
+import hashlib
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import torch
-from sentence_transformers import SentenceTransformer
 
 
 class ProductEmbedder:
@@ -29,6 +27,10 @@ class ProductEmbedder:
             device: 'cuda', 'cpu', or None (auto-detect)
             cache_dir: Directory to cache embeddings
         """
+        # Imported here so that the rest of the package works without PyTorch
+        import torch
+        from sentence_transformers import SentenceTransformer
+
         self.model_name = model_name
         self.cache_dir = Path(cache_dir) if cache_dir else Path("embeddings")
         self.cache_dir.mkdir(parents=True, exist_ok=True)
@@ -70,13 +72,14 @@ class ProductEmbedder:
         Returns:
             numpy array of shape (n_products, embedding_dim)
         """
-        # Check cache
+        # The file name depends on the model and the texts: another dataset never reuses it
+        cache_path = None
         if cache_key:
-            cache_path = self.cache_dir / f"{cache_key}_embeddings.pkl"
+            digest = hashlib.sha256("\0".join([self.model_name, *texts]).encode("utf-8")).hexdigest()[:16]
+            cache_path = self.cache_dir / f"{cache_key}_{digest}.npy"
             if cache_path.exists():
                 print(f"Loading embeddings from cache: {cache_path}")
-                with open(cache_path, "rb") as f:
-                    return pickle.load(f)
+                return np.load(cache_path)
 
         print(f"Generating embeddings for {len(texts)} products...")
 
@@ -89,11 +92,9 @@ class ProductEmbedder:
             normalize_embeddings=True,  # Normalize for cosine similarity
         )
 
-        # Save to cache
-        if cache_key:
+        if cache_path:
             print(f"Saving embeddings to cache: {cache_path}")
-            with open(cache_path, "wb") as f:
-                pickle.dump(embeddings, f)
+            np.save(cache_path, embeddings)
 
         return embeddings
 

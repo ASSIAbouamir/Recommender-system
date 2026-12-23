@@ -15,7 +15,7 @@ set PROCESSED_PATH=data/products_processed.parquet
 set INDEX_PATH=index/faiss_index
 set MODEL=BAAI/bge-large-en-v1.5
 set LLM_PROVIDER=groq
-set LLM_MODEL=llama-3.1-70b-versatile
+set LLM_MODEL=openai/gpt-oss-20b
 set PORT=7860
 
 echo Configuration:

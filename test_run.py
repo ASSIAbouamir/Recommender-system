@@ -3,6 +3,8 @@
 import sys
 import traceback
 
+from src.config import LLM_MODEL
+
 try:
     print("Starting app initialization...")
     import argparse
@@ -15,7 +17,7 @@ try:
     parser.add_argument("--index_path", type=str, default="index/faiss_index")
     parser.add_argument("--model", type=str, default="BAAI/bge-base-en-v1.5")
     parser.add_argument("--llm_provider", type=str, default="groq")
-    parser.add_argument("--llm_model", type=str, default="llama-3.1-70b-versatile")
+    parser.add_argument("--llm_model", type=str, default=LLM_MODEL)
     parser.add_argument("--port", type=int, default=7860)
 
     args = parser.parse_args()

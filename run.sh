@@ -15,7 +15,7 @@ PROCESSED_PATH=${PROCESSED_PATH:-"data/products_processed.parquet"}
 INDEX_PATH=${INDEX_PATH:-"index/faiss_index"}
 MODEL=${MODEL:-"BAAI/bge-large-en-v1.5"}
 LLM_PROVIDER=${LLM_PROVIDER:-"groq"}
-LLM_MODEL=${LLM_MODEL:-"llama-3.1-70b-versatile"}
+LLM_MODEL=${LLM_MODEL:-"openai/gpt-oss-20b"}
 PORT=${PORT:-7860}
 
 echo "Configuration:"

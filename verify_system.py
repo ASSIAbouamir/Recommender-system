@@ -7,6 +7,8 @@ import sys
 import traceback
 from pathlib import Path
 
+from src.config import LLM_MODEL
+
 
 def test_imports():
     """Test that all required packages are importable"""
@@ -143,12 +145,12 @@ def test_llm_client():
             print("   (This is OK for testing basic functionality)")
             return True
 
-        llm_client = LLMClient(provider="groq", model="llama-3.1-70b-versatile")
+        llm_client = LLMClient(provider="groq", model=LLM_MODEL)
 
         if llm_client.client:
             print("✅ LLM client initialized successfully")
             print("   Provider: Groq")
-            print("   Model: llama-3.1-70b-versatile")
+            print(f"   Model: {LLM_MODEL}")
         else:
             print("⚠️  LLM client initialized but no API connection")
 
@@ -194,7 +196,7 @@ def test_recommender():
         indexer.build_index(embeddings, products_df["asin"].values[:100])
 
         # Initialize recommender (without LLM for speed)
-        llm_client = LLMClient(provider="groq", model="llama-3.1-70b-versatile")
+        llm_client = LLMClient(provider="groq", model=LLM_MODEL)
 
         recommender = RecLM_RAG(
             data_loader=loader,

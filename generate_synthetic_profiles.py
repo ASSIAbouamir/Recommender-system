@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 
+from src.config import LLM_MODEL
 from src.recommender import LLMClient
 from src.utils import generate_synthetic_user_profiles
 
@@ -22,7 +23,7 @@ def main():
         # Try to get API key from environment
         groq_key = os.getenv("GROQ_API_KEY")
         if groq_key:
-            llm_client = LLMClient(provider="groq", model="llama-3.1-70b-versatile")
+            llm_client = LLMClient(provider="groq", model=LLM_MODEL)
             print("✓ LLM client initialized (will use for realistic profile generation)")
         else:
             print("⚠ No GROQ_API_KEY found, using template-based generation")

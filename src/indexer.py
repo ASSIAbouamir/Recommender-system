@@ -98,6 +98,10 @@ class FAISSIndexer:
         # Search
         distances, indices = self.index.search(query, k)
 
+        # FAISS fills missing results with -1 when k is larger than the index
+        found = indices[0] >= 0
+        indices, distances = indices[:, found], distances[:, found]
+
         # Filter out excluded products if specified
         if filter_ids is not None and len(filter_ids) > 0:
             mask = np.isin(self.product_ids[indices[0]], filter_ids, invert=True)

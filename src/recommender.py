@@ -8,6 +8,7 @@ import os
 import numpy as np
 import pandas as pd
 
+from .config import LLM_MODEL, LLM_PROVIDER
 from .data_loader import AmazonDataLoader
 from .embedder import ProductEmbedder, create_rich_query_text
 from .indexer import FAISSIndexer
@@ -23,9 +24,7 @@ from .utils import (
 class LLMClient:
     """Interface for LLM API calls"""
 
-    def __init__(
-        self, provider: str = "groq", model: str = "llama-3.1-70b-versatile", api_key: str | None = None
-    ):
+    def __init__(self, provider: str = LLM_PROVIDER, model: str = LLM_MODEL, api_key: str | None = None):
         """
         Args:
             provider: 'groq', 'openai', or 'openrouter'
@@ -77,7 +76,7 @@ class LLMClient:
         else:
             self.client = None
 
-    def generate(self, prompt: str, temperature: float = 0.3, max_tokens: int = 2000) -> str:
+    def generate(self, prompt: str, temperature: float = 0.3, max_tokens: int = 4000) -> str:
         """Generate response from LLM"""
         if not self.client:
             return '{"recommendations": []}'  # Return empty if no client
@@ -303,6 +302,7 @@ class RecLM_RAG:
             query=query,
             sustainability_mode=sustainability_mode,
             search_criteria=search_criteria,
+            k=k,
         )
 
         # Call LLM
@@ -315,12 +315,14 @@ class RecLM_RAG:
         # Map LLM recommendations back to full product info
         final_recommendations = []
         seen_asins = set()
+        candidates = {product["asin"]: product for product in candidate_products}
 
         # First, add LLM-recommended products
         for rec in llm_recommendations[:k]:
             asin = rec.get("asin", "")
-            if asin in self.product_map and asin not in seen_asins:
-                product = self.product_map[asin].copy()
+            # The LLM may only reorder retrieved products, never add others
+            if asin in candidates and asin not in seen_asins:
+                product = candidates[asin]
 
                 # Evaluate sustainability if in sustainability mode
                 sustainability_info = {}

@@ -12,6 +12,7 @@ print("=" * 60)
 # Step 1: Test imports
 print("\n1. Testing imports...")
 try:
+    from src.config import LLM_MODEL
     from src.data_loader import AmazonDataLoader
     from src.embedder import ProductEmbedder
     from src.indexer import FAISSIndexer
@@ -77,7 +78,7 @@ except Exception as e:
 # Step 5: Initialize LLM client (optional)
 print("\n5. Testing LLM client...")
 try:
-    llm_client = LLMClient(provider="groq", model="llama-3.1-70b-versatile")
+    llm_client = LLMClient(provider="groq", model=LLM_MODEL)
     print("✓ LLM client initialized (API key check will happen on first use)")
 except Exception as e:
     print(f"⚠ LLM client warning: {e}")

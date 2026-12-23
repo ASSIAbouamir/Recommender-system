@@ -2,31 +2,18 @@
 Gradio interface for RecLM-RAG recommendation system
 """
 
-import sys
 from pathlib import Path
 
 import gradio as gr
 import pandas as pd
 
-# Import our modules
-try:
-    from baseline_cf import CollaborativeFilteringRecommender, PopularityRecommender
-    from src.data_loader import AmazonDataLoader
-    from src.embedder import ProductEmbedder
-    from src.indexer import FAISSIndexer
-    from src.recommender import LLMClient, RecLM_RAG
-    from src.utils import create_product_card_html, download_image, format_user_history
-except ImportError:
-    import sys
-
-    sys.path.insert(0, str(Path(__file__).parent))
-    from baseline_cf import CollaborativeFilteringRecommender, PopularityRecommender
-    from src.data_loader import AmazonDataLoader
-    from src.embedder import ProductEmbedder
-    from src.indexer import FAISSIndexer
-    from src.recommender import LLMClient, RecLM_RAG
-    from src.utils import create_product_card_html, format_user_history
-
+from baseline_cf import CollaborativeFilteringRecommender, PopularityRecommender
+from src.config import LLM_MODEL, LLM_PROVIDER
+from src.data_loader import AmazonDataLoader
+from src.embedder import ProductEmbedder
+from src.indexer import FAISSIndexer
+from src.recommender import LLMClient, RecLM_RAG
+from src.utils import create_product_card_html, format_user_history
 
 # Global variables (will be initialized in main)
 reclm_rag = None
@@ -42,8 +29,8 @@ def initialize_system(
     processed_data_path: str,
     index_path: str,
     model_name: str = "BAAI/bge-large-en-v1.5",
-    llm_provider: str = "groq",
-    llm_model: str = "llama-3.1-70b-versatile",
+    llm_provider: str = LLM_PROVIDER,
+    llm_model: str = LLM_MODEL,
 ):
     """Initialize the recommendation system"""
     global reclm_rag, data_loader, popularity_baseline, cf_baseline, products_df, all_users
@@ -205,9 +192,7 @@ def get_recommendations(
 
         # Popularity baseline
         if popularity_baseline:
-            pop_recs = popularity_baseline.recommend(
-                exclude_asins=[rec["asin"] for rec in recommendations[:5]]
-            )
+            pop_recs = popularity_baseline.recommend(k=k)
             comparison_html += f"<p><strong>Popularity:</strong> {len([r for r in pop_recs if r['asin'] in [rec['asin'] for rec in recommendations]])} overlap with RecLM-RAG</p>"
 
         return rec_html, history_html, comparison_html
@@ -395,8 +380,8 @@ if __name__ == "__main__":
     parser.add_argument("--processed_path", type=str, default="data/products_processed.parquet")
     parser.add_argument("--index_path", type=str, default="index/faiss_index")
     parser.add_argument("--model", type=str, default="BAAI/bge-large-en-v1.5", help="Embedding model")
-    parser.add_argument("--llm_provider", type=str, default="groq", help="LLM provider")
-    parser.add_argument("--llm_model", type=str, default="llama-3.1-70b-versatile", help="LLM model")
+    parser.add_argument("--llm_provider", type=str, default=LLM_PROVIDER, help="LLM provider")
+    parser.add_argument("--llm_model", type=str, default=LLM_MODEL, help="LLM model")
     parser.add_argument("--port", type=int, default=7860, help="Gradio port")
     parser.add_argument("--share", action="store_true", help="Create public link")
 

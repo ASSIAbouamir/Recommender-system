@@ -61,7 +61,7 @@ class AmazonDataLoader:
                         {
                             "reviewerID": review.get("reviewerID", ""),
                             "asin": review.get("asin", ""),
-                            "rating": float(review.get("overall", 0)),
+                            "rating": float(review.get("overall", review.get("rating", 0))),
                             "reviewText": review.get("reviewText", ""),
                             "summary": review.get("summary", ""),
                             "unixReviewTime": review.get("unixReviewTime", 0),
@@ -200,7 +200,8 @@ class AmazonDataLoader:
         ]
 
         # Merge with metadata
-        products = product_reviews.merge(self.metadata_df, on="asin", how="inner")
+        metadata = self.metadata_df.drop(columns=["avg_rating", "num_reviews"], errors="ignore")
+        products = product_reviews.merge(metadata, on="asin", how="inner")
 
         # Fill missing values
         products["title"] = products["title"].fillna("Untitled Product")
