@@ -3,7 +3,6 @@ Setup script for RecLM-RAG
 """
 
 from pathlib import Path
-import os
 
 # Create necessary directories
 dirs = ["data", "embeddings", "index", "logs"]
@@ -37,4 +36,3 @@ print("\nNext steps:")
 print("1. Add your API key to .env file")
 print("2. Download Amazon Reviews dataset to data/ directory")
 print("3. Run: python app.py --data_path data/")
-

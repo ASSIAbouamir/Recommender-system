@@ -30,6 +30,7 @@ pip install -r requirements.txt
 **Small test (1000 products):**
 ```python
 from src.data_loader import load_sample_data
+
 load_sample_data("data/sample", 1000)
 ```
 

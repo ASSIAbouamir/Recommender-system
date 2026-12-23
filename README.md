@@ -169,22 +169,16 @@ recommender = RecLM_RAG(
     embedder=embedder,
     indexer=indexer,
     products_df=loader.products_df,
-    llm_client=llm_client
+    llm_client=llm_client,
 )
 
 # Get recommendations
 recommendations = recommender.recommend(
-    user_id="A123456789",
-    k=10,
-    use_llm_rerank=True,
-    sustainability_mode=False
+    user_id="A123456789", k=10, use_llm_rerank=True, sustainability_mode=False
 )
 
 # Zero-shot query
-recommendations = recommender.recommend(
-    natural_query="sustainable organic products",
-    k=10
-)
+recommendations = recommender.recommend(natural_query="sustainable organic products", k=10)
 ```
 
 ##  Configuration
@@ -220,20 +214,13 @@ recommendations = recommender.recommend(
 ### 1. History-Based Recommendations
 
 ```python
-recommendations = recommender.recommend(
-    user_id="A123456789",
-    k=10,
-    use_llm_rerank=True
-)
+recommendations = recommender.recommend(user_id="A123456789", k=10, use_llm_rerank=True)
 ```
 
 ### 2. Zero-Shot Natural Language Query
 
 ```python
-recommendations = recommender.recommend(
-    natural_query="vegan leather handbags under $50",
-    k=10
-)
+recommendations = recommender.recommend(natural_query="vegan leather handbags under $50", k=10)
 ```
 
 ### 3. Sustainability Mode
@@ -243,7 +230,7 @@ recommendations = recommender.recommend(
     user_id="A123456789",
     natural_query="products similar to my purchases",
     sustainability_mode=True,  # Prioritize eco-friendly
-    k=10
+    k=10,
 )
 ```
 
@@ -264,6 +251,7 @@ cf_recs = cf.recommend(user_id="A123456789", k=10)
 
 # Compare
 from baseline_cf import compare_recommendations
+
 comparison = compare_recommendations(recommendations, pop_recs)
 ```
 
