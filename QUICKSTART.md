@@ -28,10 +28,9 @@ pip install -r requirements.txt
 ### 3. Download Dataset
 
 **Small test (1000 products):**
-```python
-from src.data_loader import load_sample_data
-
-load_sample_data("data/sample", 1000)
+```bash
+python create_sample_data.py
+python app.py --data_path data/sample --processed_path data/sample/products_sample.parquet --index_path index/sample
 ```
 
 **Full Amazon dataset:**
