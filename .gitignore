@@ -45,3 +45,9 @@ Thumbs.db
 models/
 hf_cache/
 
+
+# Editor backups and generated reports
+.openvibe/
+verification_results.txt
+results/
+!.env.example

@@ -1,300 +1,170 @@
-# RecLM-RAG: Zero-Shot, Explainable and Sustainability-Aware Recommendation with Retrieval-Augmented LLMs
+# RecLM-RAG
 
-Official code for the paper **"An Adaptive Cold-Aware Recommendation System for Sparse E-Commerce Data"**, presented orally at the **IEEE International Conference on Circuit, Systems and Communication (ICCSC 2026)**, Fès, Morocco.
+[![CI](https://github.com/ASSIAbouamir/Recommender-system/actions/workflows/ci.yml/badge.svg)](https://github.com/ASSIAbouamir/Recommender-system/actions/workflows/ci.yml)
+[![Paper](https://img.shields.io/badge/paper-IEEE%20ICCSC%202026-00629B)](https://ieeexplore.ieee.org/abstract/document/11650150)
+![Python](https://img.shields.io/badge/python-3.10%2B-blue)
+![FAISS](https://img.shields.io/badge/retrieval-FAISS-green)
 
-📄 **Paper (IEEE Xplore):** https://ieeexplore.ieee.org/abstract/document/11650150
+**Zero-shot, explainable and sustainability-aware product recommendation.** RecLM-RAG retrieves products with dense embeddings, then asks a language model to rank them and explain each choice. It needs no training.
 
-**Authors:** Assia Bouamir, Assoumana Souley Hadiza, Yassine Afoudi — Laboratory of Computer Science and Smart Systems (LISI), Faculty of Sciences Semlalia, Cadi Ayyad University, Marrakech, Morocco
+Code for the paper **"An Adaptive Cold-Aware Recommendation System for Sparse E-Commerce Data"**, presented at **IEEE ICCSC 2026** in Fès, Morocco ([IEEE Xplore](https://ieeexplore.ieee.org/abstract/document/11650150)).
 
----
+- [Why](#why)
+- [How it works](#how-it-works)
+- [Quick start](#quick-start)
+- [Results](#results)
+- [Evaluation](#evaluation)
+- [Limitations](#limitations)
+- [Citation](#citation)
 
-## Overview
+## Why
 
-Collaborative filtering (SVD, ALS) still powers most industrial recommenders, but it struggles with four problems: users with no history (cold start), opaque decisions, no support for natural-language queries, and no sustainability signals.
+Collaborative filtering powers many recommenders, but it struggles with four things: new users with no history, decisions nobody can explain, requests written in plain language, and sustainability. RecLM-RAG addresses them with retrieval and a language model instead of a trained recommender.
 
-**RecLM-RAG** is a **training-free, zero-shot** Retrieval-Augmented Generation pipeline that turns product recommendation into a transparent, conversational and sustainability-aware process, with no collaborative-filtering backbone and no fine-tuning.
+## How it works
 
-## Pipeline (6 steps, no training)
+```mermaid
+flowchart LR
+    U[Purchase history<br/>or written request] --> E[BGE-Large<br/>embedding]
+    E --> F[FAISS<br/>top 100 products]
+    P[(Product catalogue)] --> F
+    F --> R[LLM re-ranking<br/>and explanations]
+    F -. LLM off .-> T
+    R --> T[Top 10 products]
+    S[Sustainability score] -. optional .-> T
+```
 
-| Step | Component | Details |
-|---|---|---|
-| 1 | Input encoding | Query or user history → BGE-Large embedding (1024-d) |
-| 2 | Vector search | FAISS index → top-100 candidates (< 15 ms) |
-| 3 | Sustainability score | Rule-based scorer (keywords + regression, 0–100) |
-| 4 | Prompt construction | Query + history + candidates + sustainability objective |
-| 5 | LLM re-ranking | Llama-3.1-8B (or Mixtral), zero-shot JSON output |
-| 6 | Final output | Top-10 recommendations with natural-language explanations and sustainability scores |
+| Path | Role |
+| --- | --- |
+| `src/data_loader.py` | Loads Amazon reviews and product data |
+| `src/embedder.py`, `src/indexer.py` | Embeddings and FAISS index |
+| `src/recommender.py` | Main pipeline and LLM client |
+| `src/utils.py` | Prompts, parsing, sustainability score |
+| `baseline_cf.py` | Popularity and SVD baselines |
+| `evaluate.py` | Offline evaluation |
+| `app.py` | Gradio interface |
+| `create_sample_data.py` | Artificial data to try the app |
+| `docs/` | Paper draft, presentations, design discussion |
 
-End-to-end latency ≈ 1.1 s on a single A100 GPU.
+## Quick start
+
+```bash
+git clone https://github.com/ASSIAbouamir/Recommender-system.git
+cd Recommender-system
+python -m venv .venv
+source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env
+```
+
+### Try it with artificial data
+
+```bash
+python create_sample_data.py
+python app.py --data_path data/sample --processed_path data/sample/products_sample.parquet --index_path index/sample
+```
+
+Open `http://localhost:7860`. The first start downloads BGE-Large (over 1 GB); add `--model BAAI/bge-small-en-v1.5` for a lighter model. Retrieval works without an API key.
+
+### Add the language model
+
+Put the key of one provider in `.env`:
+
+| Setting | Meaning | Default |
+| --- | --- | --- |
+| `LLM_PROVIDER` | `groq`, `openai` or `openrouter` | `groq` |
+| `LLM_MODEL` | Model name at that provider | `openai/gpt-oss-20b` |
+| `GROQ_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY` | API key | none |
+
+The paper used Llama-3.1-8B and Mixtral-8x7B. Groq no longer serves Llama-3.1-8B on its free and developer plans, so the default is the replacement it recommends. Results will differ from the paper.
+
+### Use the real dataset
+
+Download reviews and metadata from [Amazon Reviews 2018](https://cseweb.ucsd.edu/~jmcauley/datasets/amazon_v2/), place them in `data/` as `reviews_Electronics.json` and `meta_Electronics.json`, then run `python app.py`.
+
+### Use it in Python
+
+```python
+recommendations = recommender.recommend(
+    natural_query="vegan leather handbags under $50",
+    sustainability_mode=True,
+    k=10,
+)
+```
+
+### Docker
+
+```bash
+docker build -t reclm-rag .
+docker run -p 7860:7860 --env-file .env -v "$(pwd)/data:/app/data" -v "$(pwd)/index:/app/index" reclm-rag
+```
 
 ## Results
 
-**Datasets:** Amazon Reviews 2018 — Electronics (192,403 users, 63,001 items, 99.94% sparsity) and Clothing, Shoes & Jewelry (278,154 users, 85,547 items, 99.88% sparsity).
-**Protocol:** temporal leave-one-out split, plus a cold-start test set of 10,000 users with zero interaction history.
+**These figures are the ones reported in the paper.** They cannot be reproduced from this repository alone: the LightGCN, SASRec and P5 runs and the original evaluation scripts are not included.
+
+Amazon Reviews 2018, temporal leave-one-out, plus 10,000 users with no history for cold start:
 
 | Method | Recall@10 | NDCG@10 | Diversity@10 | Long-tail (%) | Latency (ms) |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | Popularity | 0.189 | 0.312 | 0.21 | 4.2 | 8 |
 | SVD | 0.256 | 0.378 | 0.29 | 8.7 | 12 |
 | LightGCN | 0.341 | 0.456 | 0.38 | 14.3 | 45 |
 | SASRec | 0.367 | 0.471 | 0.41 | 16.8 | 68 |
 | P5 (few-shot) | 0.398 | 0.489 | 0.47 | 19.4 | 890 |
-| **RecLM-RAG (Llama)** | **0.498** | **0.562** | **0.71** | **38.4** | 1,100 |
-| **RecLM-RAG (Mixtral)** | **0.514** | **0.579** | **0.73** | **41.2** | 1,340 |
+| **RecLM-RAG (Llama-3.1-8B)** | **0.498** | **0.562** | **0.71** | **38.4** | 1,100 |
+| **RecLM-RAG (Mixtral-8x7B)** | **0.514** | **0.579** | **0.73** | **41.2** | 1,340 |
 
-Compared with the best baseline (P5): **+25.1% Recall@10, +14.9% NDCG@10, +51.1% Diversity@10, +98% long-tail coverage** (significant at p < 0.01).
+- **Against P5:** +25.1% Recall@10 and +14.9% NDCG@10 with Llama-3.1-8B.
+- **Cold start:** 92.6% of the warm-start Recall@10 on Electronics (0.461 against 0.498).
+- **Ablation:** without LLM re-ranking, NDCG@10 drops by 16.0%.
 
-**Cold start:** RecLM-RAG keeps **92.6%** of its warm-start Recall@10 for users with no history (0.461 vs 0.498 on Electronics) and 90.1% on Clothing, while traditional and deep CF models drop to popularity level (R@10 ≈ 0.19).
+| Dataset | Users | Products | Sparsity |
+| --- | --- | --- | --- |
+| Electronics | 192,403 | 63,001 | 99.94% |
+| Clothing, Shoes & Jewelry | 278,154 | 85,547 | 99.88% |
 
-**Ablation (Electronics, Llama-3.1-8B):** removing LLM re-ranking costs −16.0% NDCG@10; replacing BGE-Large with BGE-Base costs −8.9%; removing the sustainability module costs −2.5% NDCG and −4.2% diversity.
+## Evaluation
 
-**Limitations:** 1.1–1.3 s latency (the LLM accounts for ~91% of it), sustainability lexicon validated only on Electronics/Clothing, occasional hallucinations (< 5%), no use of product images yet.
-
----
-
-##  Installation
-
-### Prerequisites
-
-- Python 3.10+
-- 32GB+ RAM (for full dataset)
-- GPU recommended (but works on CPU with smaller datasets)
-- LLM API key (Groq/OpenAI/OpenRouter)
-
-### Quick Start
+`evaluate.py` compares the models available here on the same users:
 
 ```bash
-# Clone repository
-git clone https://github.com/ASSIAbouamir/Recommender-system.git
-cd Recommender-system
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Set up environment variables
-cp .env.example .env
-# Edit .env and add your API keys
-
-# Download dataset (see Data section below)
-# Place in data/ directory
-
-# Initialize system (will process data and create index)
-python app.py --data_path data/
+python evaluate.py --category Electronics --users 1000        # retrieval only
+python evaluate.py --category Electronics --users 200 --llm   # with LLM re-ranking, uses your API key
 ```
 
-##  Project Structure
+1. The most recent product of each user is hidden.
+2. Product texts, popularity and SVD use the remaining reviews only.
+3. Recall@k and NDCG@k are averaged over the same random users, with a fixed seed.
 
-```
-Recommender-system/
-├── data/                  # Dataset directory
-│   ├── reviews_*.json     # Review files
-│   └── meta_*.json        # Product metadata
-├── embeddings/            # Cached embeddings
-├── index/                 # FAISS indexes
-├── src/
-│   ├── data_loader.py     # Data loading & preprocessing
-│   ├── embedder.py        # Embedding generation
-│   ├── indexer.py         # FAISS index management
-│   ├── recommender.py     # Main RAG system
-│   └── utils.py           # Utility functions
-├── baseline_cf.py         # Baseline methods
-├── app.py                 # Gradio interface
-├── requirements.txt       # Dependencies
-├── Dockerfile             # Docker configuration
-└── README.md              # This file
-```
+Scores are saved in `results/evaluation.json`. No score from this script is published yet.
 
-##  Data
+## Limitations
 
-### Amazon Reviews Dataset
+- The language model accounts for most of the response time.
+- The built-in sustainability score relies on keywords found in product texts. It does not verify the claims of a brand.
+- Explanations are generated text and can be wrong. Recommended products always come from the retrieved list.
+- The SVD baseline builds a full user-by-product table, so it needs a lot of memory on large datasets.
+- Product images are not used for ranking.
 
-Recommended datasets:
-- **Full dataset**: [Amazon Reviews 2018](https://cseweb.ucsd.edu/~jmcauley/datasets/amazon_v2/)
-- **Kaggle subset**: [Amazon Product Reviews](https://www.kaggle.com/datasets/arhamrumi/amazon-product-reviews)
-
-**Data format expected:**
-- `reviews_*.json` or `reviews_*.jsonl`: Each line is a JSON object with `reviewerID`, `asin`, `overall`, `reviewText`, etc.
-- `meta_*.json` or `meta_*.jsonl`: Each line is a JSON object with `asin`, `title`, `description`, `category`, `price`, etc.
-
-### Quick Data Setup
-
-```python
-from src.data_loader import AmazonDataLoader
-
-loader = AmazonDataLoader(data_path="data", category="Electronics")
-loader.load_reviews("data/reviews_Electronics.json")
-loader.load_metadata("data/meta_Electronics.json")
-products_df = loader.merge_and_preprocess(min_reviews=2, min_rating=3.0)
-loader.save_processed("data/products_processed.parquet")
-```
-
-##  Usage
-
-### Command Line
+## Development
 
 ```bash
-# Launch Gradio interface
-python app.py \
-    --data_path data/ \
-    --processed_path data/products_processed.parquet \
-    --index_path index/faiss_index \
-    --model BAAI/bge-large-en-v1.5 \
-    --llm_provider groq \
-    --llm_model llama-3.1-70b-versatile \
-    --port 7860
+pip install -r requirements-dev.txt
+ruff check . && ruff format --check .
+pytest
 ```
 
-### Python API
+The tests use a small word-based embedder and a simulated language model, so they need no download and no key. `config.yaml` lists reference values and is not read by the scripts.
 
-```python
-from src.data_loader import AmazonDataLoader
-from src.embedder import ProductEmbedder
-from src.indexer import FAISSIndexer
-from src.recommender import RecLM_RAG, LLMClient
+## Roadmap
 
-# Load data
-loader = AmazonDataLoader("data")
-loader.load_processed("data/products_processed.parquet")
-
-# Initialize components
-embedder = ProductEmbedder(model_name="BAAI/bge-large-en-v1.5")
-indexer = FAISSIndexer(embedding_dim=1024)
-indexer.load("index/faiss_index")
-
-llm_client = LLMClient(provider="groq", model="llama-3.1-70b-versatile")
-
-# Create recommender
-recommender = RecLM_RAG(
-    data_loader=loader,
-    embedder=embedder,
-    indexer=indexer,
-    products_df=loader.products_df,
-    llm_client=llm_client
-)
-
-# Get recommendations
-recommendations = recommender.recommend(
-    user_id="A123456789",
-    k=10,
-    use_llm_rerank=True,
-    sustainability_mode=False
-)
-
-# Zero-shot query
-recommendations = recommender.recommend(
-    natural_query="sustainable organic products",
-    k=10
-)
-```
-
-##  Configuration
-
-### Embedding Models
-
-- **Recommended**: `BAAI/bge-large-en-v1.5` (best quality, 1024 dim)
-- **Fast alternative**: `BAAI/bge-base-en-v1.5` (768 dim, faster)
-- **Legacy**: `facebook/contriever-msmarco` (768 dim)
-
-### LLM Providers
-
-1. **Groq** (Recommended - Fast & Free)
-   ```bash
-   export GROQ_API_KEY=your_key
-   ```
-   Models: `llama-3.1-70b-versatile`, `mixtral-8x7b-32768`
-
-2. **OpenRouter** (Many models)
-   ```bash
-   export OPENROUTER_API_KEY=your_key
-   ```
-   Models: `qwen/qwen-2.5-72b-instruct`, `mistralai/mixtral-8x22b-instruct`
-
-3. **OpenAI** (Expensive but reliable)
-   ```bash
-   export OPENAI_API_KEY=your_key
-   ```
-   Models: `gpt-4-turbo-preview`, `gpt-3.5-turbo`
-
-##  Examples
-
-### 1. History-Based Recommendations
-
-```python
-recommendations = recommender.recommend(
-    user_id="A123456789",
-    k=10,
-    use_llm_rerank=True
-)
-```
-
-### 2. Zero-Shot Natural Language Query
-
-```python
-recommendations = recommender.recommend(
-    natural_query="vegan leather handbags under $50",
-    k=10
-)
-```
-
-### 3. Sustainability Mode
-
-```python
-recommendations = recommender.recommend(
-    user_id="A123456789",
-    natural_query="products similar to my purchases",
-    sustainability_mode=True,  # Prioritize eco-friendly
-    k=10
-)
-```
-
-##  Evaluation
-
-Compare with baselines:
-
-```python
-from baseline_cf import PopularityRecommender, CollaborativeFilteringRecommender
-
-# Popularity baseline
-popularity = PopularityRecommender(products_df)
-pop_recs = popularity.recommend(user_id="A123456789", k=10)
-
-# CF baseline
-cf = CollaborativeFilteringRecommender(reviews_df, products_df)
-cf_recs = cf.recommend(user_id="A123456789", k=10)
-
-# Compare
-from baseline_cf import compare_recommendations
-comparison = compare_recommendations(recommendations, pop_recs)
-```
-
-##  Docker
-
-```bash
-# Build image
-docker build -t reclm-rag .
-
-# Run container
-docker run -p 7860:7860 \
-    -v $(pwd)/data:/app/data \
-    -v $(pwd)/index:/app/index \
-    -e GROQ_API_KEY=your_key \
-    reclm-rag
-```
-
-##  Testing
-
-```bash
-# Run with sample data (no real dataset needed)
-python -c "from src.data_loader import load_sample_data; load_sample_data('data/sample', 1000)"
-
-# Then run app with sample data
-python app.py --data_path data/sample
-```
-
+- [ ] Publish scores obtained with `evaluate.py`
+- [ ] Add the scripts of the deep learning baselines
+- [ ] Use product images
+- [ ] Reduce latency with caching and smaller models
 
 ## Citation
-
-If you use this work, please cite:
 
 ```bibtex
 @inproceedings{bouamir2026reclmrag,
@@ -306,20 +176,10 @@ If you use this work, please cite:
 }
 ```
 
-## Acknowledgments
+## Authors and acknowledgements
 
-- Amazon Reviews dataset by Julian McAuley
-- BGE embeddings by BAAI
-- FAISS by Meta AI Research
-- Gradio for the user interface
+**Assia Bouamir**, **Assoumana Souley Hadiza** and **Yassine Afoudi**, Laboratory of Computer Science and Smart Systems (LISI), Faculty of Sciences Semlalia, Cadi Ayyad University, Marrakech, Morocco.
 
-## Further analysis
+Built with the Amazon Reviews dataset (Julian McAuley), BGE embeddings (BAAI), FAISS (Meta AI) and Gradio.
 
-[CRITICAL_ANALYSIS.md](CRITICAL_ANALYSIS.md) covers latency optimization (quantization, caching, distillation), FAISS scalability and a comparison with recent RAG architectures (Self-RAG, REPLUG, RAG-Fusion, ColBERT).
-
-## Future work
-
-- Multi-modal recommendations (image + text)
-- Real-time learning from user feedback
-- Lower latency (speculative decoding, smaller models)
-- Self-RAG critique mechanism and RAG-Fusion for recall
+No license has been chosen yet, so all rights are reserved for now.

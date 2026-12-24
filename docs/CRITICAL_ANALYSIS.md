@@ -1,5 +1,7 @@
 # 🔍 Critical Analysis & Limitations of RecLM-RAG
 
+> **Note:** this is a design discussion. Its latency, quality and cost figures are estimates or unsourced values, and the example outputs are illustrative. The metrics in section 6 differ from the published paper and no script in this repository reproduces them. For reported results, use the [README](../README.md#results).
+
 ## Executive Summary
 
 RecLM-RAG represents a state-of-the-art approach to recommendation systems by combining dense retrieval with LLM-powered re-ranking. However, like any system, it has inherent limitations and trade-offs that must be understood for production deployment. This document provides an honest assessment of the system's current limitations and proposes concrete optimization strategies.
@@ -61,7 +63,7 @@ Total Latency: ~1000-1170 ms
 # Example: Using quantized models
 llm_client = LLMClient(
     provider="groq",
-    model="llama-3.1-70b-versatile-int8"  # 8-bit quantization
+    model="llama-3.1-70b-versatile-int8",  # 8-bit quantization
 )
 ```
 
@@ -84,7 +86,7 @@ llm_client = LLMClient(
 # Example: Using smaller distilled models
 llm_client = LLMClient(
     provider="groq",
-    model="llama-3.1-8b-instant"  # Smaller, faster model
+    model="llama-3.1-8b-instant",  # Smaller, faster model
 )
 ```
 
@@ -144,7 +146,7 @@ retrieval_k = 50  # Instead of 100
 # Stage 2: Exact search on top-500 (top-100)
 indexer = FAISSIndexer(
     embedding_dim=1024,
-    index_type="IVF-PQ"  # Product Quantization for speed
+    index_type="IVF-PQ",  # Product Quantization for speed
 )
 ```
 
@@ -162,11 +164,12 @@ indexer = FAISSIndexer(
 from functools import lru_cache
 import hashlib
 
+
 class CachedEmbedder:
     def __init__(self, embedder):
         self.embedder = embedder
         self.cache = {}
-    
+
     def embed_with_cache(self, text):
         text_hash = hashlib.md5(text.encode()).hexdigest()
         if text_hash not in self.cache:
@@ -247,13 +250,7 @@ for user_id in active_users:
 
 **A. Product Quantization (PQ)**
 ```python
-indexer = FAISSIndexer(
-    embedding_dim=1024,
-    index_type="IVF-PQ",
-    n_clusters=1000,
-    pq_subvectors=64,
-    pq_bits=8
-)
+indexer = FAISSIndexer(embedding_dim=1024, index_type="IVF-PQ", n_clusters=1000, pq_subvectors=64, pq_bits=8)
 # Memory reduction: 8-16x
 # Quality: 95-98% recall@10
 ```
@@ -337,12 +334,12 @@ indexer.add_with_ids(new_embeddings, new_product_ids)
 # Add self-critique step
 def recommend_with_critique(self, user_id, k=10):
     # 1. Generate initial recommendations
-    recs = self.recommend(user_id, k=k*2)
-    
+    recs = self.recommend(user_id, k=k * 2)
+
     # 2. LLM critiques and filters
     critique_prompt = create_critique_prompt(recs)
     critique = self.llm_client.generate(critique_prompt)
-    
+
     # 3. Return refined recommendations
     return parse_critique_response(critique)[:k]
 ```
@@ -363,11 +360,7 @@ def recommend_with_critique(self, user_id, k=10):
 **Potential Integration**:
 ```python
 # Generate multiple query variations
-query_variations = [
-    original_query,
-    "sustainable " + original_query,
-    "high-quality " + original_query
-]
+query_variations = [original_query, "sustainable " + original_query, "high-quality " + original_query]
 
 # Retrieve for each variation
 all_candidates = []
@@ -402,9 +395,8 @@ def reciprocal_rank_fusion(rankings_list, k=60):
             if item not in fused_scores:
                 fused_scores[item] = 0
             fused_scores[item] += 1 / (rank + k)
-    
-    return sorted(fused_scores.items(), 
-                  key=lambda x: x[1], reverse=True)
+
+    return sorted(fused_scores.items(), key=lambda x: x[1], reverse=True)
 ```
 
 #### D. ColBERT-RAG (2024)
